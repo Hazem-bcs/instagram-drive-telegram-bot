@@ -10,6 +10,7 @@ from .storage import DriveStorage
 from .youtube import YouTubeDownloader
 from .processor import Processor
 from .service import run_once, category_for
+from .host_policy import defer_reason
 
 def main():
     parser = argparse.ArgumentParser(description="Process at most one queued YouTube video")
@@ -27,6 +28,10 @@ def main():
             print("Queue available; pending:", len(queue.pending()))
             storage()
             print("Drive folder available")
+            return 0
+        reason = defer_reason()
+        if reason:
+            logging.info("Worker deferred: %s", reason)
             return 0
         config.work_dir.mkdir(parents=True, exist_ok=True)
         with (config.work_dir / "worker.lock").open("a") as lock:
