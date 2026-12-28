@@ -6,6 +6,9 @@ TELEGRAM_BOT_TOKEN.  The workflow never prints URLs or credentials.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
+import time
 import json
 import os
 import re
@@ -39,7 +42,13 @@ def decode_job(ciphertext: str, encoded_key: str) -> dict:
     chat_id = str(job.get("chat_id", ""))
     if not re.fullmatch(r"\d{3,20}", chat_id):
         raise ValueError("Invalid Telegram chat ID")
-    return {"url": job_url, "chat_id": chat_id}
+    result = {"url": job_url, "chat_id": chat_id}
+    if "web_job_id" in job:
+        web_id = job["web_job_id"]
+        if not isinstance(web_id, str) or not re.fullmatch(r"[a-f0-9]{32}", web_id):
+            raise ValueError("Invalid web job ID")
+        result["web_job_id"] = web_id
+    return result
 
 
 def validate_instagram_url(raw: str) -> str:
@@ -61,6 +70,32 @@ def telegram_message(bot_token: str, chat_id: str, text: str) -> None:
     with urlopen(req, timeout=25) as response:
         if response.status != 200:
             raise RuntimeError("Telegram notification failed")
+
+
+def web_status(job_id: str | None, status: str, **fields) -> None:
+    """Report progress to the owner-only web archive, independent of notifications."""
+    if not job_id:
+        return
+    body = json.dumps({"id": job_id, "status": status, **fields}, separators=(",", ":")).encode()
+    try:
+        key = decode_url_base64(os.environ["PIPELINE_KEY"])
+        signature = hmac.new(key, b"video-archive-status-v1\n" + body, hashlib.sha256).hexdigest()
+        request = Request(
+            "https://instagram-drive-telegram-bot.zad-market.workers.dev/app/internal/status",
+            data=body, headers={"Content-Type": "application/json", "X-Archive-Signature": signature},
+            method="POST",
+        )
+        for attempt in range(2):
+            try:
+                with urlopen(request, timeout=10) as response:
+                    if response.status == 200:
+                        return
+            except Exception:
+                if attempt == 0:
+                    time.sleep(2)
+    except Exception:
+        pass
+    print("Web status callback could not be delivered.", file=sys.stderr)
 
 
 class QuietLogger:
@@ -124,9 +159,12 @@ def download_video(url: str, directory: str) -> tuple[Path, str]:
 
 def main() -> int:
     chat_id = None
+    web_id = None
     try:
         job = decode_job(os.environ["ENCRYPTED_PAYLOAD"], os.environ["PIPELINE_KEY"])
         chat_id = job["chat_id"]
+        web_id = job.get("web_job_id")
+        web_status(web_id, "processing")
         bot_token = os.environ["TELEGRAM_BOT_TOKEN"]
         _, platform = parse_video_url(job["url"])
         service = drive_service()
@@ -137,15 +175,18 @@ def main() -> int:
             found = search_existing(service, folder["id"], filename)
             result = found if found else upload_video(service, path, filename, folder["id"])
             ensure_public(service, result["id"])
+        web_status(web_id, "complete", drive_id=result["id"])
         file_link = f"https://drive.google.com/file/d/{result['id']}/view"
         folder_link = f"https://drive.google.com/drive/folders/{folder['id']}"
-        telegram_message(bot_token, chat_id, f"✅ تم حفظ فيديو {platform} في Google Drive.\n🎬 {file_link}\n📁 المجلد: {folder_link}\n💬 يمكنك إرسال الرابط إلى ChatGPT لمناقشة محتواه.")
+        if not web_id:
+            telegram_message(bot_token, chat_id, f"✅ تم حفظ فيديو {platform} في Google Drive.\n🎬 {file_link}\n📁 المجلد: {folder_link}\n💬 يمكنك إرسال الرابط إلى ChatGPT لمناقشة محتواه.")
         print("Transfer completed successfully (sensitive URLs omitted).")
         return 0
     except Exception as exc:
         # Public GitHub Actions logs must not include the input URL or secrets.
         print(f"Transfer failed ({type(exc).__name__}, category={safe_error_category(exc)}); sensitive details omitted.", file=sys.stderr)
-        if chat_id and os.getenv("TELEGRAM_BOT_TOKEN"):
+        web_status(web_id, "failed", error=safe_error_category(exc))
+        if not web_id and chat_id and os.getenv("TELEGRAM_BOT_TOKEN"):
             try:
                 category = safe_error_category(exc)
                 if category == "upstream_requires_sign_in_or_bot_verification":

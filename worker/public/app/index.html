@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122323"><meta name="referrer" content="no-referrer"><meta name="description" content="حفظ مقاطع الفيديو المصرح بها إلى Google Drive"><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/app/icon-192.png"><link rel="apple-touch-icon" href="/app/icon-192.png"><link rel="stylesheet" href="/app/style.css"><title>أرشيف الفيديو</title></head>
+<body>
+<main>
+<header><div class="identity"><img src="/app/icon-192.png" alt="" width="44" height="44"><div><h1>أرشيف الفيديو</h1><p>مكتبتك على Google Drive</p></div></div><button id="install" class="secondary small" hidden>تثبيت التطبيق</button><button id="logout" class="icon-button" title="تسجيل الخروج" hidden>خروج</button></header>
+<div id="notice" role="status" class="notice" hidden></div>
+<section id="login" class="panel" hidden>
+  <span class="label">الوصول الخاص</span><h2>أهلاً حازم</h2><p class="muted">اربط هذا الجهاز مرة واحدة، ثم أرسل المقاطع مباشرة من قائمة المشاركة في هاتفك.</p>
+  <ol class="pair-steps"><li>افتح <a href="https://t.me/hazemdownloaderbot" target="_blank" rel="noopener noreferrer">البوت الخاص بك</a> وأرسل <code dir="ltr">/app</code>.</li><li>انسخ رمز الربط الصالح لعشر دقائق والصقه هنا.</li></ol>
+  <form id="login-form"><label for="pair">رمز الربط</label><input id="pair" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="رمز الربط" maxlength="24" required><button type="submit" class="primary">ربط الجهاز</button></form>
+  <p class="hint">لا تحتاج إلى Telegram بعد ربط الجهاز.</p>
+</section>
+<div id="dashboard" hidden>
+<section class="panel composer">
+  <span class="label">حفظ جديد</span><h2>احفظ فيديو إلى Drive</h2>
+  <form id="job-form"><label for="url">رابط الفيديو</label><div class="input-wrap"><input id="url" type="text" dir="auto" placeholder="https://…" autocomplete="off" spellcheck="false" maxlength="3500" required><button type="button" id="paste" class="secondary small">لصق</button></div><div class="platforms"><span>Instagram</span><span>YouTube</span><span>TikTok</span><span>Facebook</span><span>وغيرها</span></div>
+  <label class="permission"><input id="permission" type="checkbox" required><span>لدي الحق أو الإذن بحفظ هذا الفيديو.</span></label><button class="primary" type="submit">حفظ إلى Google Drive <span aria-hidden="true">↓</span></button></form>
+</section>
+<section class="stats" aria-label="ملخص المهام"><div><span>قيد العمل</span><strong id="active">—</strong></div><div><span>تم الحفظ</span><strong id="done">—</strong></div><div><span>تعذّر الحفظ</span><strong id="failed">—</strong></div></section>
+<section class="history"><div class="section-heading"><div><h2>سجل الفيديوهات</h2><p class="muted">آخر 50 مهمة</p></div><button id="refresh" class="secondary small">تحديث ↻</button></div>
+<div id="jobs" aria-live="polite"><div class="empty">جارٍ تحميل السجل…</div></div></section>
+</div>
+<footer><span class="dot"></span> يعمل على Cloudflare · بدون اتصال دائم بالخادم</footer>
+</main><script src="/app/app.js" defer></script></body></html>

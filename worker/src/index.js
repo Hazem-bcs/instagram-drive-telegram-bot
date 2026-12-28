@@ -1,4 +1,5 @@
 import { enqueueYoutube, queueRequest } from "./youtube_queue.js";
+import { createPairing, webApp } from "./web_app.js";
 /** Telegram webhook -> encrypted GitHub workflow_dispatch. Runs on Cloudflare Workers. */
 const TELEGRAM_API = "https://api.telegram.org";
 const URL_RE = /https?:\/\/[^\s<>"']+/i;
@@ -160,7 +161,7 @@ async function sendTelegram(env, chatId, message) {
   if (!response.ok) throw new Error(`Telegram API status ${response.status}`);
 }
 
-async function dispatchGitHub(env, payload) {
+async function dispatchGitHub(env, payload, ref = "main") {
   const repo = `${encodeURIComponent(env.GITHUB_OWNER)}/${encodeURIComponent(env.GITHUB_REPO)}`;
   const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/transfer.yml/dispatches`, {
     method: "POST",
@@ -171,7 +172,7 @@ async function dispatchGitHub(env, payload) {
       "User-Agent": "instagram-drive-telegram-bot",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ ref: "main", inputs: { payload } }),
+    body: JSON.stringify({ ref, inputs: { payload } }),
   });
   if (res.status !== 204) throw new Error(`GitHub dispatch status ${res.status}`);
 }
@@ -180,6 +181,10 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (request.method === "GET" && path === "/health") return new Response("ok", { status: 200 });
+    if (path === "/app" || path.startsWith("/app/")) return webApp(request, env, {
+      parseVideoUrl, assets: env.ASSETS,
+      dispatch: async (env, data) => dispatchGitHub(env, await encryptDispatch(data, env.PIPELINE_KEY), "feature/vps-worker"),
+    });
     if (path.startsWith("/queue/")) return queueRequest(request, env, constantTimeEqual, sendTelegram);
     if (request.method !== "POST" || path !== "/telegram") return new Response("Not found", { status: 404 });
     if (!env.TELEGRAM_WEBHOOK_SECRET || !constantTimeEqual(request.headers.get("X-Telegram-Bot-Api-Secret-Token"), env.TELEGRAM_WEBHOOK_SECRET)) {
@@ -218,6 +223,13 @@ export default {
         String(message.chat?.id) !== String(env.TELEGRAM_ALLOWED_USER_ID)) return new Response("ok");
     const chatId = message.chat.id;
     const text = message.text || message.caption || "";
+    if (text.trim() === "/app") {
+      try {
+        const code = await createPairing(env);
+        await sendTelegram(env, chatId, "رمز ربط تطبيق أرشيف الفيديو (صالح لعشر دقائق ولمرة واحدة):\n" + code + "\nافتح https://instagram-drive-telegram-bot.zad-market.workers.dev/app/ وأدخل الرمز. لا تشاركه مع أحد.");
+      } catch { await sendTelegram(env, chatId, "تعذّر إنشاء رمز الربط. حاول لاحقاً."); }
+      return new Response("ok");
+    }
     if (text.trim() === "/start" || text.trim() === "/help") {
       await sendTelegram(env, chatId, "🎬 أرسل رابط فيديو عام من Instagram أو YouTube/Shorts أو Facebook أو TikTok أو X أو Reddit أو Vimeo أو Twitch، وسأحفظه في Google Drive. أدعم أيضاً Dailymotion وStreamable. الحد الأقصى 250MB، والروابط الخاصة أو المحمية قد لا تعمل.");
       return new Response("ok");

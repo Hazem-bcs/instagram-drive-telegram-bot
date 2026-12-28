@@ -13,3 +13,7 @@ YOUTUBE_QUEUE_ENABLED = "true"
 binding = "YOUTUBE_QUEUE"
 database_name = "video-archive-youtube-queue"
 database_id = "f873aa00-6f68-43cd-953e-58596cf17e9a"
+
+[assets]
+directory = "./worker/public"
+binding = "ASSETS"

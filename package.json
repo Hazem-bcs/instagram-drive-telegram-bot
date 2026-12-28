@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/worker.test.mjs tests/queue.test.mjs",
+    "test": "node --test tests/worker.test.mjs tests/queue.test.mjs tests/web_app.test.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": { "wrangler": "^4.0.0" }
