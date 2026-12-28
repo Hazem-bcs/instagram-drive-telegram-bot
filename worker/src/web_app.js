@@ -90,6 +90,10 @@ export async function webApp(request, env, {parseVideoUrl, dispatch, assets}) {
   if (path==="/app") return Response.redirect(url.origin+"/app/",308);
   if (!path.startsWith("/app/api/") && !path.startsWith("/app/internal/")) {
     if (!["GET","HEAD"].includes(request.method)) return json({error:"method"},405);
+    if (path==="/app/") {
+      const asset = new URL("/app/index.html", url.origin);
+      return assets.fetch(new Request(asset, {method:request.method, headers:request.headers}));
+    }
     return assets.fetch(request);
   }
   try {
