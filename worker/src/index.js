@@ -232,7 +232,7 @@ export default {
         const job = await enqueueYoutube(env, media.url);
         const reply = job?.drive_id
           ? "✅ الفيديو محفوظ مسبقاً: https://drive.google.com/file/d/" + job.drive_id + "/view"
-          : "✅ أضيف فيديو YouTube إلى قائمة الانتظار. شغّل أمر معالجة القائمة في Google Cloud Shell لحفظه في Google Drive.";
+          : "✅ أضيف فيديو YouTube إلى قائمة الانتظار. سأرسل رابط Google Drive عند اكتمال المعالجة.";
         await sendTelegram(env, chatId, reply);
         return new Response("ok");
       }

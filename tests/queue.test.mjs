@@ -7,6 +7,7 @@ import { enqueueYoutube, queueRequest } from "../worker/src/youtube_queue.js";
 function db() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(new URL("../migrations/0001_youtube_queue.sql",import.meta.url),"utf8"));
+  sqlite.exec(readFileSync(new URL("../migrations/0002_youtube_queue_retries.sql",import.meta.url),"utf8"));
   return {prepare(sql){ return {bind(...args){return {
     async first(){return sqlite.prepare(sql).get(...args) ?? null},
     async run(){return sqlite.prepare(sql).run(...args)},
@@ -50,4 +51,46 @@ test("owner YouTube messages queue only when feature enabled, and never dispatch
     assert.equal(calls.length,1);
     assert.ok(calls[0].includes("api.telegram.org"));
   }finally{globalThis.fetch=original}
+});
+
+test("retry backoff, bounded attempts, terminal failure, resubmission and stale lease", async()=>{
+  const env={YOUTUBE_QUEUE:db(),QUEUE_ACCESS_KEY:"test",TELEGRAM_ALLOWED_USER_ID:"123"};
+  const notices=[];
+  const notify=async(...args)=>notices.push(args);
+  const request=(path,data)=>queueRequest(new Request("https://example.com/queue/"+path,{headers:{Authorization:"Bearer test"},method:data===undefined?"GET":"POST",body:data===undefined?undefined:JSON.stringify(data)}),env,constantTimeEqual,notify);
+  const video_id="abcdefghijk", url="https://www.youtube.com/watch?v="+video_id;
+  await enqueueYoutube(env,url);
+  for(let attempt=1;attempt<=3;attempt++){
+    const job=await (await request("claim",{video_id})).json();
+    assert.equal(job.attempt_count,attempt);
+    const result=await (await request("fail",{video_id,lease:job.lease,category:"network_connection_error"})).json();
+    assert.equal(result.state,attempt===3?"failed":"retry");
+    assert.equal((await (await request("jobs")).json()).jobs.length,0);
+    assert.equal((await request("complete",{video_id,lease:job.lease,drive_id:"example_drive_id"})).status,409);
+    if(attempt<3){
+      assert.equal((await request("claim",{video_id})).status,409);
+      await env.YOUTUBE_QUEUE.prepare("UPDATE youtube_jobs SET next_attempt_at=0 WHERE video_id=?").bind(video_id).run();
+    }
+  }
+  assert.equal(notices.length,1);
+  await enqueueYoutube(env,url);
+  const retry=await (await request("claim",{video_id})).json();
+  assert.equal(retry.attempt_count,1);
+  assert.equal((await (await request("fail",{video_id,lease:retry.lease,category:"upstream_requires_sign_in_or_bot_verification"})).json()).state,"failed");
+  assert.equal(notices.length,2);
+});
+test("killed worker does not retry forever", async()=>{
+  const env={YOUTUBE_QUEUE:db(),QUEUE_ACCESS_KEY:"test",TELEGRAM_ALLOWED_USER_ID:"123"};
+  const notices=[];
+  const notify=async(...args)=>notices.push(args);
+  const request=(path,data)=>queueRequest(new Request("https://example.com/queue/"+path,{headers:{Authorization:"Bearer test"},method:data===undefined?"GET":"POST",body:data===undefined?undefined:JSON.stringify(data)}),env,constantTimeEqual,notify);
+  const video_id="abcdefghijk";
+  await enqueueYoutube(env,"https://www.youtube.com/watch?v="+video_id);
+  for(let attempt=1;attempt<=3;attempt++){
+    assert.equal((await request("claim",{video_id})).status,200);
+    await env.YOUTUBE_QUEUE.prepare("UPDATE youtube_jobs SET lease_until=0 WHERE video_id=?").bind(video_id).run();
+  }
+  assert.equal((await request("claim",{video_id})).status,409);
+  assert.equal((await (await request("jobs")).json()).jobs.length,0);
+  assert.equal(notices.length,1);
 });

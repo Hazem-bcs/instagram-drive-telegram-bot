@@ -1,5 +1,9 @@
 # Multi-Platform Video → Google Drive | Telegram Bot
 
+## VPS worker (new)
+
+The optional automated YouTube worker is documented in [Architecture & operations](docs/architecture.md). Other platforms continue using GitHub Actions. Read the deployment order before applying the D1 migration or enabling the service. The existing manual Cloud Shell client is legacy; do not run it alongside the VPS worker.
+
 بوت تيليغرام يحفظ فيديوهات عامة من Instagram وYouTube (بما فيها Shorts) وFacebook وTikTok وX وReddit وVimeo وTwitch وDailymotion وStreamable في Google Drive، ويعيد رابط الفيديو تلقائياً، **بدون VPS أو حاسوب يعمل دائماً**.
 
 **تنبيه YouTube:** يستطيع البوت استقبال رابط YouTube/Shorts والتحقق منه، لكن قد تطلب YouTube التحقق من المستخدم أو تمنع تنزيل الفيديو من عناوين خوادم GitHub Actions. حتى بعد تثبيت أدوات JavaScript الرسمية لا توجد ضمانة بأن YouTube يسمح بالتنزيل من هذه البيئة. عند الرفض، يعرض البوت سبباً واضحاً دون طباعة أسرار أو روابط الطلبات في السجلات.

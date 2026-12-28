@@ -1,0 +1,37 @@
+[Unit]
+Description=Video archive - one queued transfer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=video-archive
+Group=video-archive
+WorkingDirectory=/opt/video-archive/current
+Environment=PYTHONPATH=/opt/video-archive/current/src
+Environment=VIDEO_MAX_HEIGHT=360
+Environment=VIDEO_RATE_LIMIT=1048576
+EnvironmentFile=-/etc/video-archive/limits.env
+ExecStart=/opt/video-archive/current/venv/bin/python -m video_archive --config /etc/video-archive/pairing.json --work-dir /var/lib/video-archive
+StateDirectory=video-archive
+StateDirectoryMode=0700
+UMask=0077
+CPUQuota=50%
+CPUWeight=10
+IOWeight=10
+Nice=15
+MemoryHigh=384M
+MemoryMax=768M
+TasksMax=32
+LimitFSIZE=300M
+TimeoutStartSec=12min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the video archive queue every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=20s
+Unit=video-archive.service
+
+[Install]
+WantedBy=timers.target

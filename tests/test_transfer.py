@@ -128,7 +128,7 @@ class DriveApiCallTests(unittest.TestCase):
         service.files.return_value.list.return_value.execute.return_value = {
             "files": [{"id": "folder-id", "name": "Instagram Videos"}],
         }
-        with patch("transfer.ensure_public"):
+        with patch("video_archive.storage.ensure_public"):
             folder = ensure_folder(service)
         self.assertEqual(folder["id"], "folder-id")
         kwargs = service.files.return_value.list.call_args.kwargs
